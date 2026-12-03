@@ -101,7 +101,8 @@ async function hookInput() {
   const chunks = [];
   for await (const chunk of process.stdin) chunks.push(chunk);
   if (!chunks.length) return {};
-  return JSON.parse(Buffer.concat(chunks).toString('utf8')) ?? {};
+  // PowerShell 5.1 のパイプは先頭に UTF-8 BOM を付けるので取り除く
+  return JSON.parse(Buffer.concat(chunks).toString('utf8').replace(/^﻿/, '')) ?? {};
 }
 
 async function readOpened(file) {

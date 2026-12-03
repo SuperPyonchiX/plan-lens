@@ -216,6 +216,12 @@ test('hooks exit silently without a health check when event conditions fail', as
   await assert.rejects(fs.stat(harness.opens), { code: 'ENOENT' });
 });
 
+test('hook input with a UTF-8 BOM (PowerShell 5.1 pipe) is still handled', async t => {
+  const harness = await hookHarness(t);
+  await harness.invoke('claude', '﻿' + JSON.stringify({ hook_event_name: 'SessionStart', session_id: 'bom' }));
+  assert.equal(harness.checks(), 1);
+});
+
 test('SessionStart only ensures and plan events open the browser once per agent and session', async t => {
   const harness = await hookHarness(t);
   const session = {
