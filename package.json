@@ -1,0 +1,15 @@
+{
+  "name": "plan-lens",
+  "version": "0.2.0",
+  "description": "Local plan viewer for Claude Code and Codex CLI",
+  "bin": {
+    "plan-lens": "bin/plan-lens.js"
+  },
+  "engines": {
+    "node": ">=18"
+  },
+  "scripts": {
+    "test": "node --test test/"
+  },
+  "dependencies": {}
+}

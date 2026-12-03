@@ -1,0 +1,27 @@
+{
+  "hooks": {
+    "PreToolUse": [
+      {
+        "matcher": "ExitPlanMode",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "node \"C:/path/to/plan-lens/bin/plan-lens.js\" hook claude",
+            "timeout": 5
+          }
+        ]
+      }
+    ],
+    "SessionStart": [
+      {
+        "hooks": [
+          {
+            "type": "command",
+            "command": "node \"C:/path/to/plan-lens/bin/plan-lens.js\" hook claude",
+            "timeout": 5
+          }
+        ]
+      }
+    ]
+  }
+}

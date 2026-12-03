@@ -1,0 +1,52 @@
+<!doctype html>
+<html lang="ja">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>plan-lens</title>
+  <link rel="stylesheet" href="/style.css">
+  <script defer src="/vendor/marked.umd.js"></script>
+  <script defer src="/vendor/purify.min.js"></script>
+  <script defer src="/vendor/diff.min.js"></script>
+  <script defer src="/vendor/mermaid.min.js"></script>
+  <script defer src="/app.js"></script>
+</head>
+<body>
+  <aside class="sidebar">
+    <header class="sidebar-header">
+      <span class="wordmark">plan-lens</span>
+      <span id="connection" class="connection" title="更新通知に接続中" aria-label="更新通知に接続中"></span>
+    </header>
+    <nav id="session-tree" class="session-tree" aria-label="プロジェクトとセッション"></nav>
+  </aside>
+  <main class="workspace">
+    <div id="notice" class="notice" role="status">計画を読み込んでいます…</div>
+    <div id="document" class="document" hidden>
+      <header class="document-header">
+        <h1 id="plan-title"></h1>
+        <div id="plan-meta" class="plan-meta"></div>
+      </header>
+      <div class="tabs" role="tablist" aria-label="計画の表示形式">
+        <button type="button" id="tab-diagrams" role="tab" aria-controls="plan-content" aria-selected="true" data-view="diagrams">図解</button>
+        <button type="button" id="tab-markdown" role="tab" aria-controls="plan-content" aria-selected="false" tabindex="-1" data-view="markdown">Markdown</button>
+        <button type="button" id="tab-source" role="tab" aria-controls="plan-content" aria-selected="false" tabindex="-1" data-view="source">原文</button>
+        <button type="button" id="tab-diff" role="tab" aria-controls="plan-content" aria-selected="false" tabindex="-1" data-view="diff">差分</button>
+      </div>
+      <div id="plan-content" class="plan-content" role="tabpanel" aria-labelledby="tab-diagrams" tabindex="0"></div>
+    </div>
+  </main>
+  <dialog id="diagram-viewer" class="diagram-viewer" aria-label="図の拡大表示">
+    <div class="diagram-viewer-toolbar">
+      <p>ホイールで拡大・縮小、ドラッグで移動</p>
+      <div class="diagram-viewer-actions">
+        <button type="button" id="diagram-zoom-out" class="diagram-button" aria-label="図を縮小">−</button>
+        <button type="button" id="diagram-zoom-in" class="diagram-button" aria-label="図を拡大">＋</button>
+        <button type="button" id="diagram-close" class="diagram-button" autofocus>閉じる</button>
+      </div>
+    </div>
+    <div id="diagram-viewport" class="diagram-viewport" tabindex="0" role="group" aria-label="図。矢印キーで移動">
+      <div id="diagram-canvas" class="diagram-canvas"></div>
+    </div>
+  </dialog>
+</body>
+</html>

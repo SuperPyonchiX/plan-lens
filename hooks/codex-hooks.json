@@ -1,0 +1,26 @@
+{
+  "hooks": {
+    "Stop": [
+      {
+        "hooks": [
+          {
+            "type": "command",
+            "command": "node \"C:/path/to/plan-lens/bin/plan-lens.js\" hook codex",
+            "timeout": 5
+          }
+        ]
+      }
+    ],
+    "SessionStart": [
+      {
+        "hooks": [
+          {
+            "type": "command",
+            "command": "node \"C:/path/to/plan-lens/bin/plan-lens.js\" hook codex",
+            "timeout": 5
+          }
+        ]
+      }
+    ]
+  }
+}
