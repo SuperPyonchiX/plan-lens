@@ -50,13 +50,45 @@ async function backupTexts(file) {
 
 test('install dry-run shows both hook diffs without changing the home directory', async t => {
   const home = await makeHome(t);
+  await fs.mkdir(path.join(home, '.claude'));
+  await fs.mkdir(path.join(home, '.codex'));
   const result = await runCli(home, ['install', '--dry-run']);
   assert.equal(result.code, 0, result.stderr);
   assert.match(result.stdout, /\+\+\+ .*\.claude[\\/]settings\.json/);
   assert.match(result.stdout, /\+\+\+ .*\.codex[\\/]hooks\.json/);
   assert.match(result.stdout, /^\+.*"PreToolUse"/m);
   assert.match(result.stdout, /^\+.*"Stop"/m);
-  assert.deepEqual(await fs.readdir(home), []);
+  assert.deepEqual((await fs.readdir(home)).sort(), ['.claude', '.codex']);
+  assert.deepEqual(await fs.readdir(path.join(home, '.claude')), []);
+  assert.deepEqual(await fs.readdir(path.join(home, '.codex')), []);
+});
+
+test('install skips an agent that is not used on this PC', async t => {
+  const home = await makeHome(t);
+  await fs.mkdir(path.join(home, '.claude'));
+  const result = await runCli(home, ['install']);
+  assert.equal(result.code, 0, result.stderr);
+  await fs.stat(path.join(home, '.claude', 'settings.json'));
+  await assert.rejects(fs.stat(path.join(home, '.codex')), { code: 'ENOENT' });
+});
+
+test('install replaces a registration left at an old location instead of adding a second one', async t => {
+  const home = await makeHome(t);
+  const file = path.join(home, '.claude', 'settings.json');
+  const other = { matcher: 'Write', hooks: [{ type: 'command', command: 'original', timeout: 8 }] };
+  const old = { type: 'command', command: 'node "/old/place/bin/plan-lens.js" hook claude', timeout: 5 };
+  await fs.mkdir(path.dirname(file));
+  await fs.writeFile(file, JSON.stringify({ hooks: {
+    PreToolUse: [other, { matcher: 'ExitPlanMode', hooks: [old] }],
+    SessionStart: [{ hooks: [old] }],
+  } }));
+  const result = await runCli(home, ['install', '--claude']);
+  assert.equal(result.code, 0, result.stderr);
+  const hook = { type: 'command', command: command('claude'), timeout: 5 };
+  assert.deepEqual(await readJson(file), { hooks: {
+    PreToolUse: [other, { matcher: 'ExitPlanMode', hooks: [hook] }],
+    SessionStart: [{ hooks: [hook] }],
+  } });
 });
 
 test('install preserves settings and BOM, makes backups, and is idempotent', async t => {
@@ -91,6 +123,7 @@ test('install preserves settings and BOM, makes backups, and is idempotent', asy
   });
   assert.deepEqual(await backupTexts(claude), [original]);
 
+  await fs.mkdir(path.dirname(codex));
   const second = await runCli(home, ['install']);
   assert.equal(second.code, 0, second.stderr);
   assert.equal(await fs.readFile(claude, 'utf8'), installed);

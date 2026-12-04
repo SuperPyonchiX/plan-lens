@@ -11,5 +11,10 @@
   "scripts": {
     "test": "node --test test/"
   },
-  "dependencies": {}
+  "dependencies": {},
+  "license": "MIT",
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/SuperPyonchiX/plan-lens.git"
+  }
 }
