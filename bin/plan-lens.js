@@ -81,9 +81,9 @@ async function waitForServer(port, deadline) {
 function openBrowser(url) {
   switch (process.platform) {
     case 'win32':
-      return detached('powershell.exe', [
-        '-NoProfile', '-NonInteractive', '-Command', 'Start-Process -FilePath $env:PLAN_LENS_BROWSER_URL',
-      ], { env: { ...process.env, PLAN_LENS_BROWSER_URL: url } });
+      // detached で起動した powershell.exe はコンソールが無いためコマンドを実行せず終了コード 0 で終わる。
+      // コンソールを使わない rundll32 で既定ブラウザに渡す。
+      return detached('rundll32.exe', ['url.dll,FileProtocolHandler', url]);
     case 'darwin':
       return detached('open', [url]);
     default:

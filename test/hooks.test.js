@@ -162,7 +162,9 @@ async function hookHarness(t) {
     const { appendFileSync } = require('node:fs');
     const { EventEmitter } = require('node:events');
     require('node:child_process').spawn = (command, args, options) => {
-      const url = options.env?.PLAN_LENS_BROWSER_URL ?? args[0];
+      // detached な powershell.exe はコマンドを実行せず終わるので、ブラウザ起動に使ってはならない
+      if (/powershell/i.test(command)) throw new Error('powershell must not be used to open the browser');
+      const url = args[args.length - 1];
       appendFileSync(${JSON.stringify(opens)}, JSON.stringify(url) + '\\n');
       const child = new EventEmitter();
       child.unref = () => {};
