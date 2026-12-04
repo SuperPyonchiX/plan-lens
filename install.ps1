@@ -26,7 +26,8 @@
   if (-not (Get-Command node -ErrorAction SilentlyContinue)) {
     Fail 'Node.js was not found. Install Node.js 18 or later (for example: winget install OpenJS.NodeJS.LTS), then open a new window and run this again.'
   }
-  $major = [int]((node -p 'process.versions.node.split(".")[0]') | Out-String).Trim()
+  # 'node --version' prints e.g. v24.11.1. (Do not pass quoted JS to node: PowerShell 5.1 drops inner quotes.)
+  $major = [int](((node --version) | Out-String).Trim().TrimStart('v').Split('.')[0])
   if ($major -lt 18) { Fail "Node.js 18 or later is required (found $major)." }
 
   if (Test-Path (Join-Path $dir '.git')) {

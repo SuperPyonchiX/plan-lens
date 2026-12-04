@@ -23,13 +23,35 @@ flowchart LR
 
 # 導入
 
-Node.js 18 以上と、計画を読みたいエージェントが必要。以下はリポジトリのルートで実行する。
+前提は Git と Node.js 18 以上。npm パッケージの導入は要らない。
 
-1. `node --version` で Node.js の版を確認する。npm パッケージの導入は不要。
-2. `node bin/plan-lens.js install --dry-run` で追加するフックを確認し、`node bin/plan-lens.js install` で登録する。片方だけ使う場合は `--claude` または `--codex` を付ける。登録先はそれぞれ `~/.claude/settings.json`、`~/.codex/hooks.json`。既存の設定ファイルを書き換える前に `<file>.plan-lens-backup-<日時>` を作る。
-3. `node bin/plan-lens.js open` でブラウザを開く。既定の URL は `http://127.0.0.1:47321/`。
+## Windows（コマンド1つ）
 
-本パッケージを Node.js のコマンドとして登録した環境では、`node bin/plan-lens.js` の代わりに `plan-lens` を使える。
+PowerShell で次の1行を実行する。同じ1行をもう一度実行すれば最新版に更新される。
+
+```powershell
+irm https://raw.githubusercontent.com/SuperPyonchiX/plan-lens/main/install.ps1 | iex
+```
+
+[install.ps1](install.ps1) は次のことを行う。
+
+1. `%USERPROFILE%\.plan-lens\app` に clone する（既にあれば `git pull`）
+2. 古い版のビューアが動いていれば止める（次のフックで新しい版が起動する）
+3. `install` でフックを登録する。登録先は `~/.claude/settings.json` と `~/.codex/hooks.json` で、PC にあるエージェントの分だけ登録する。書き換え前に `<file>.plan-lens-backup-<日時>` を作り、既存のフックには触れない
+
+Codex CLI を使う場合は、初回だけ `/hooks` で plan-lens のフックを信頼する。
+
+置き場所を変えるときは環境変数 `PLAN_LENS_DIR` を設定してから実行する。
+
+## 手動（macOS・Linux を含む）
+
+```sh
+git clone https://github.com/SuperPyonchiX/plan-lens.git
+node plan-lens/bin/plan-lens.js install --dry-run   # 追加されるフックを確認
+node plan-lens/bin/plan-lens.js install
+```
+
+片方のエージェントだけに登録する場合は `--claude` または `--codex` を付ける。ブラウザは `node bin/plan-lens.js open` でも開ける。既定の URL は `http://127.0.0.1:47321/`。
 
 # 使い方
 
@@ -59,4 +81,4 @@ Node.js 18 以上と、計画を読みたいエージェントが必要。以下
 
 # アンインストール
 
-`node bin/plan-lens.js uninstall` で Claude Code と Codex CLI の設定から plan-lens のフックを取り除く。
+`node bin/plan-lens.js uninstall` で Claude Code と Codex CLI の設定から plan-lens のフックを取り除く。そのあと clone したフォルダ（Windows の1行導入なら `%USERPROFILE%\.plan-lens\app`）を削除する。`%USERPROFILE%\.plan-lens` には計画の控えも入っているので、要らなければフォルダごと削除する。
