@@ -30,6 +30,8 @@ mermaid.initialize({
   securityLevel: 'strict',
   suppressErrorRendering: true,
   htmlLabels: false,
+  // 枠（subgraph）の見出しも SVG の text で描かせる。HTML ラベルだと foreignObject になり DOMPurify で消える
+  flowchart: { htmlLabels: false },
   theme: 'base',
   themeVariables: {
     fontFamily: 'inherit',
@@ -261,6 +263,7 @@ function extractDiagrams(text) {
   const steps = [];
   const files = new Map();
   let heading = null;
+  let listCount = 0;
   marked.walkTokens(marked.lexer(text), token => {
     if (isMermaid(token)) written.push(token.text);
     if (token.type === 'heading') {
@@ -268,13 +271,19 @@ function extractDiagrams(text) {
       headings.push(heading);
     }
     if (token.type === 'list') {
-      token.items.forEach(item => { item.isOrderedStep = token.ordered; });
+      // リストごとに番号を振り、そのリストが属する見出しを覚える（別のリストどうしは図でつながない）
+      const list = listCount++;
+      token.items.forEach(item => { item.isOrderedStep = token.ordered; item.list = list; item.section = heading; });
     }
     if (token.type === 'list_item' && (token.isOrderedStep || token.task)) {
       const number = token.isOrderedStep ? token.raw.match(/^\s*(\d+[.)])/)?.[1] : '';
       const check = token.task ? (token.checked ? '[x]' : '[ ]') : '';
       const first = token.tokens.find(part => part.type === 'text' || part.type === 'paragraph');
-      steps.push([number, check, first && inlineText(first)].filter(Boolean).join(' '));
+      steps.push({
+        text: [number, check, first && inlineText(first)].filter(Boolean).join(' '),
+        list: token.list,
+        section: token.section,
+      });
     }
     if (token.type === 'codespan' && hasFileShape(token.text)) {
       if (!files.has(token.text)) files.set(token.text, new Set());
@@ -284,11 +293,14 @@ function extractDiagrams(text) {
   return { written, headings, steps, files };
 }
 
-function graphNode(index, label, limit) {
+function graphLabel(label, limit) {
   const segments = Array.from(graphemes.segment(label.replace(/\s+/g, ' ')), entry => entry.segment);
   const text = segments.length > limit ? segments.slice(0, limit - 1).join('') + '…' : segments.join('');
-  const escaped = text.replace(/[&"'#<>{}\\%|`]/g, character => '#' + character.charCodeAt(0) + ';');
-  return 'n' + index + '["' + escaped + '"]';
+  return '"' + text.replace(/[&"'#<>{}\\%|`]/g, character => '#' + character.charCodeAt(0) + ';') + '"';
+}
+
+function graphNode(index, label, limit) {
+  return 'n' + index + '[' + graphLabel(label, limit) + ']';
 }
 
 function headingsGraph(headings) {
@@ -304,12 +316,30 @@ function headingsGraph(headings) {
   return lines.join('\n');
 }
 
+// 見出しごとに枠を作り、同じリストの中の項目だけを記載順に矢印でつなぐ。
+// 入れ子のリストは別のリストとして扱う（親の項目 2 と 3 の間に入れ子の項目があっても 2 → 3 はつなぐ）。
 function stepsGraph(steps) {
   const lines = ['flowchart TD'];
+  const sections = [];
   for (const [index, step] of steps.entries()) {
-    lines.push(graphNode(index, step, 60));
-    if (index > 0) lines.push('n' + (index - 1) + ' --> n' + index);
+    let group = sections.at(-1);
+    if (!group || group.section !== step.section) sections.push(group = { section: step.section, items: [] });
+    group.items.push(index);
   }
+  const lastInList = new Map();
+  for (const [number, { section, items }] of sections.entries()) {
+    lines.push('subgraph s' + number + '[' + graphLabel(section?.text || '見出しなし', 40) + ']');
+    lines.push('  direction TB');
+    for (const index of items) {
+      lines.push('  ' + graphNode(index, steps[index].text, 60));
+      const previous = lastInList.get(steps[index].list);
+      if (previous !== undefined) lines.push('  n' + previous + ' --> n' + index);
+      lastInList.set(steps[index].list, index);
+    }
+    lines.push('end');
+  }
+  // 見えない線で枠を文書の順に縦へ並べる（つながりの意味は持たない）
+  for (let number = 1; number < sections.length; number++) lines.push('s' + (number - 1) + ' ~~~ s' + number);
   return lines.join('\n');
 }
 
@@ -505,8 +535,8 @@ function renderDiagrams(text) {
   }
   else headings.append(element('p', 'diagram-note', '見出しがありません'));
   const steps = diagramSection('手順（記載順）', '本文の番号付きリスト・チェックリストから抽出');
-  steps.append(element('p', 'diagram-note', '記載順であり依存関係ではない'));
-  if (data.steps.length) diagramSlot(steps, stepsGraph(data.steps), graphs, data.steps);
+  steps.append(element('p', 'diagram-note', '記載順であり依存関係ではない。枠は見出し、矢印は同じリストの中の順番'));
+  if (data.steps.length) diagramSlot(steps, stepsGraph(data.steps), graphs, data.steps.map(step => step.text));
   else steps.append(element('p', 'diagram-note', '番号付きリスト・チェックリストがありません'));
   const files = diagramSection('言及されたファイル', '本文のインラインコードから抽出');
   if (data.files.size) files.append(filesTable(data.files));
