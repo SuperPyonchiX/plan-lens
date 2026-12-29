@@ -171,3 +171,48 @@ test('archive keeps old versions through pruning, restart, log rotation and a co
   const session = await response.json();
   assert.deepEqual(session.versions.map(({ n, text }) => [n, text]), [[1, old], [2, current]]);
 });
+
+test('watch finds plans in open logs, moved directories and roots created later without a full scan', async (t) => {
+  const home = await temporaryHome(t);
+  const projects = path.join(home, '.claude', 'projects');
+  const record = (id, text) => ({
+    sessionId: id, cwd: '/projects/fixture', timestamp: timestamp(1),
+    ...(text && { toolUseResult: { type: 'create', filePath: path.join(home, '.claude', 'plans', 'fixture.md'), content: text } }),
+  });
+  const open = path.join(projects, 'fixture', 'open.jsonl');
+  await writeLog(open, [record('open')]);
+  const store = createStore();
+  await store.scan();
+  let notify;
+  t.after(store.watch(() => notify?.()));
+  const found = async (agent, id) => {
+    const deadline = AbortSignal.timeout(8000);
+    while (!store.get(agent, id)) {
+      await new Promise((resolve, reject) => {
+        notify = resolve;
+        deadline.addEventListener('abort', () => reject(new Error(`${id} was not found`)), { once: true });
+      });
+    }
+  };
+  // The first poll checks every log. Later polls must find the changes on their own.
+  await new Promise((resolve) => setTimeout(resolve, 3500));
+
+  const handle = await fs.open(open, 'a');
+  try {
+    await handle.write(jsonl([record('open', '# 開いたままのログの計画')]));
+    await found('claude', 'open');
+  } finally {
+    await handle.close();
+  }
+
+  const moved = path.join(home, 'elsewhere');
+  await writeLog(path.join(moved, 'moved.jsonl'), [record('moved', '# 移動した計画')]);
+  await fs.rename(moved, path.join(projects, 'moved'));
+  await found('claude', 'moved');
+
+  await writeLog(path.join(home, '.codex', 'sessions', '2026', 'rollout-late.jsonl'), [
+    { timestamp: timestamp(2), type: 'session_meta', payload: { id: 'late', cwd: '/projects/fixture' } },
+    { timestamp: timestamp(3), type: 'event_msg', payload: { type: 'item_completed', turn_id: 'one', item: { type: 'Plan', text: '# 後からできた場所の計画' } } },
+  ]);
+  await found('codex', 'late');
+});
